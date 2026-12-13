@@ -2,6 +2,13 @@
 
 # 🤖 TRAX
 
+<img src="assets/trax-gallery/01-three-quarter-powered.jpg" width="850" alt="TRAX physical prototype in a three-quarter powered view on a dark cyan and violet studio background">
+
+*Actual TRAX prototype • AI-assisted studio background edit*
+
+[Explore the full nine-photo prototype gallery](assets/trax-gallery/README.md)
+
+
 **ESP32-CAM Hybrid Wheeled-and-Legged Quadruped Firmware, Real-Time Web Controller, Servo Calibration Suite & Encrypted HTTPS Remote Gateway**
 
 [![ESP32-CAM](https://img.shields.io/badge/ESP32--CAM-AI%20Thinker-E7352C?style=for-the-badge&logo=espressif&logoColor=white)](https://github.com/espressif/arduino-esp32)
