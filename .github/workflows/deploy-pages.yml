@@ -2,7 +2,7 @@ name: Deploy TRAX Dashboard to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'feature/vision-lab']
   workflow_dispatch:
 
 permissions:
