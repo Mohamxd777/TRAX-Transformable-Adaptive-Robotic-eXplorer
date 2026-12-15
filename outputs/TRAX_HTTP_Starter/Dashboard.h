@@ -123,12 +123,13 @@ function leaveControls(){
   navigator.sendBeacon('/api/drive',new URLSearchParams(neutral(status)));
 }
 let carPoseSocket=null,carPoseLinkFailed=false,carPoseAckAt=0,carIdleAxle=0;
-let cameraRead=null,pollAfterCamera=false;
+let cameraRead=null,pollAfterCamera=false,cameraStartedAt=0;
 window.traxCameraLink={
   start(abort){
     if(!online||polling||busy||armPending||status?.poseChanging||cameraRead)return 0;
     cameraRead=abort;
-    return armed||status?.armed?350:1400;
+    cameraStartedAt=performance.now();
+    return held||status?.throttle||status?.steer?350:6500;
   },
   finish(abort){
     if(cameraRead!==abort)return;
@@ -137,7 +138,11 @@ window.traxCameraLink={
   }
 };
 async function request(path,data,timeout=450){
-  if(data&&path!=='/api/drive'){pollAfterCamera=false;cameraRead?.abort()}
+  if(data&&(path!=='/api/drive'||data.t||data.s||data.mode||data.gait||data.height!==undefined||
+            status?.throttle||status?.steer||recovering)){
+    pollAfterCamera=false;
+    cameraRead?.abort();
+  }
   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);
   try{const r=await fetch(path,{method:data?'POST':'GET',body:data?new URLSearchParams(data):undefined,cache:'no-store',signal:abort.signal});const j=await r.json();if(!r.ok){const e=Error(j.error||`HTTP ${r.status}`);e.status=r.status;throw e}return j}finally{clearTimeout(timer)}
 }
@@ -417,7 +422,8 @@ for(const id of ['crawlForwardTrim','crawlBackwardTrim']){
 setInterval(motion,150);
 async function poll(){
   if(polling||busy||armed||armPending||document.hidden)return;
-  if(cameraRead){pollAfterCamera=true;return}
+  if(cameraRead&&performance.now()-cameraStartedAt<1400){pollAfterCamera=true;return}
+  pollAfterCamera=false;
   polling=true;
   const myEpoch=epoch;
   try{

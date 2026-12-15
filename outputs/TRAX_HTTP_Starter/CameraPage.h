@@ -133,7 +133,7 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
   async function displayFrame(current){
     if(decoding||!pendingFrame)return;
     decoding=true;
-    const {jpeg,receivedAt}=pendingFrame;pendingFrame=null;
+    const {jpeg,receivedAt,delayed}=pendingFrame;pendingFrame=null;
     try{
       const bitmap=await createImageBitmap(new Blob([jpeg],{type:'image/jpeg'}));
       try{
@@ -144,9 +144,9 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
         image.drawImage(bitmap,0,0);
       }finally{bitmap.close()}
       const now=performance.now();
-      lastFrameAt=receivedAt;
+      lastFrameAt=delayed?receivedAt-liveFrameMs:receivedAt;
       updateVideoStatus();
-      if(detector&&!detecting&&now-lastScanAt>=250){
+      if(!delayed&&detector&&!detecting&&now-lastScanAt>=250){
         const pixels=image.getImageData(0,0,view.width,view.height).data.buffer;
         detector.postMessage({width:view.width,height:view.height,pixels},[pixels]);
         detecting=true;lastScanAt=now;
@@ -167,6 +167,7 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
       return;
     }
     request=abort;
+    const startedAt=performance.now();
     const timeout=setTimeout(()=>abort.abort(),budget);
     let next=remote?400:1000;
     try{
@@ -181,7 +182,8 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
       const jpeg=new Uint8Array(await response.arrayBuffer());
       if(current!==session)return;
       if(jpeg.length<4||jpeg.length>maxJpegBytes)throw Error('Invalid camera frame length');
-      pendingFrame={jpeg,receivedAt:performance.now()};
+      const receivedAt=performance.now();
+      pendingFrame={jpeg,receivedAt,delayed:receivedAt-startedAt>=liveFrameMs};
       displayFrame(current);
     }catch{
       if(current!==session)return;

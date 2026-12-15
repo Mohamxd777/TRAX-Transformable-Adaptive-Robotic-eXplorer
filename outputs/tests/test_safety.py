@@ -534,10 +534,31 @@ int main(){
  const int returnAngles[12]={135,102,75,45,90,105,135,90,75,45,90,105};
  verifyTransition(returnChannels,returnAngles);
  assert(crawlGait.pattern==findCrawlPattern("ripple")&&throttle==0&&steer==0);
- server.args["seq"]="6";server.args["mode"]="car";server.args.erase("gait");
+ const auto dropMidTransition=[&](const char* target,int seqNo,bool dropWifi){
+   server.args={{"mode",target},{"lease",switchLease},{"resumeToken",resumeToken},
+                {"seq",std::to_string(seqNo)},{"t","0"},{"s","0"}};
+   server.call("/api/drive");assert(server.code==200&&poseChanging);
+   for(int i=0;i<6;i++){now+=200;lastCommand=now;safetyTick();}
+   assert(poseChanging&&carPoseStep==6);
+   if(dropWifi)WiFi.connection=0;
+   for(int i=0;i<12;i++){
+     now+=200;safetyTick();
+     assert(armed&&throttle==0&&steer==0);
+     for(int ch=8;ch<12;ch++)assert(readPCAWord(0x08+4*ch)==4096);
+   }
+   assert(linkPaused&&!poseChanging&&lease==switchLease);
+   WiFi.connection=WL_CONNECTED;
+   server.args.erase("mode");server.args["seq"]=std::to_string(seqNo+1);
+   server.args["t"]="20";server.call("/api/drive");assert(server.code==409);
+   server.args["resumeToken"]=resumeToken;server.args["t"]="0";
+   server.call("/api/drive");assert(server.code==200&&!linkPaused);
+ };
+ dropMidTransition("car",6,true);assert(carDriveReady());
+ dropMidTransition("crawl",8,false);assert(crawlArmed&&!crawlMoving);
+ server.args["seq"]="10";server.args["mode"]="car";server.args.erase("gait");
  server.call("/api/drive");assert(server.code==200&&poseChanging);
  server.call("/api/stop");assert(!armed&&!poseChanging);
- server.args["seq"]="7";server.call("/api/drive");assert(server.code==403);
+ server.args["seq"]="11";server.call("/api/drive");assert(server.code==403);
  for(int ch=0;ch<16;ch++)assert(readPCAWord(0x08+4*ch)==4096);
  wheelsCalibrated=savedCalibration;
  for(const char* direction:{"-40","40"}){
