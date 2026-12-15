@@ -124,12 +124,18 @@ function leaveControls(){
 }
 let carPoseSocket=null,carPoseLinkFailed=false,carPoseAckAt=0,carIdleAxle=0;
 let cameraRead=null,pollAfterCamera=false,cameraStartedAt=0;
+function cameraPausedForMotion(){
+  return !!(held||pendingPose||armPending||recovering||status?.poseChanging||
+    status?.crawlSettling||status?.throttle||status?.steer||
+    (status?.armed&&status.mode==='car'&&!status.carReady));
+}
 window.traxCameraLink={
+  paused:cameraPausedForMotion,
   start(abort){
-    if(!online||polling||busy||armPending||status?.poseChanging||cameraRead)return 0;
+    if(!online||polling||busy||cameraPausedForMotion()||cameraRead)return 0;
     cameraRead=abort;
     cameraStartedAt=performance.now();
-    return held||status?.throttle||status?.steer?350:6500;
+    return 6500;
   },
   finish(abort){
     if(cameraRead!==abort)return;
@@ -346,7 +352,15 @@ function releaseDirection(){
   else{held=null;updateControls();motion()}
 }
 for(const b of buttons){
-  b.onpointerdown=e=>{if(b.disabled||held)return;e.preventDefault();held=b.dataset.dir;b.setPointerCapture(e.pointerId);updateControls();motion()};
+  b.onpointerdown=e=>{
+    if(b.disabled||held)return;
+    e.preventDefault();
+    held=b.dataset.dir;
+    cameraRead?.abort();
+    b.setPointerCapture(e.pointerId);
+    updateControls();
+    motion();
+  };
   b.onpointerup=releaseDirection;
   b.onpointercancel=b.onlostpointercapture=()=>{if(held)releaseDirection()};
 }
@@ -370,6 +384,7 @@ $('steeringCenter').onclick=()=>{resetSteering();motion()};
 $('headingHold').onchange=()=>motion();
 function setPose(command){
   pendingPose=command;
+  cameraRead?.abort();
   updateControls();
   motion();
 }

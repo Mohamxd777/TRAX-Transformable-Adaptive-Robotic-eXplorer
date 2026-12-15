@@ -71,6 +71,13 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
   function showVideoStatus(text){if(status.textContent!==text)status.textContent=text}
   function updateVideoStatus(){
     clearTimeout(freshnessTimer);
+    if(control?.paused?.()){
+      if(lastFrameAt!==null)image.clearRect(0,0,view.width,view.height);
+      lastFrameAt=null;
+      clearBoxes();
+      showVideoStatus('Camera paused during movement');
+      return;
+    }
     const age=lastFrameAt===null?Infinity:performance.now()-lastFrameAt;
     if(age>=liveFrameMs){
       previous.clear();lastSeenAt=-Infinity;showPlace();
@@ -162,7 +169,8 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
     const abort=new AbortController();
     const budget=control?control.start(abort):2200;
     if(!budget){
-      if(lastFrameAt===null)showVideoStatus('Waiting for controller…');
+      if(control?.paused?.())updateVideoStatus();
+      else if(lastFrameAt===null)showVideoStatus('Waiting for controller…');
       timer=setTimeout(()=>receiveCamera(current),300);
       return;
     }
@@ -187,7 +195,7 @@ const char CAMERA_JS[] PROGMEM = R"CAMERAJS(
       displayFrame(current);
     }catch{
       if(current!==session)return;
-      updateVideoStatus();next=remote?2000:2500;
+      updateVideoStatus();next=control?.paused?.()?300:remote?2000:2500;
     }finally{
       clearTimeout(timeout);abort.abort();control?.finish(abort);
       if(current===session){request=null;timer=setTimeout(()=>receiveCamera(current),next)}

@@ -115,6 +115,7 @@ esp_err_t sendCameraJpeg(httpd_req_t* request,bool stream,uint32_t& lastFrameAt)
   return result;
 }
 
+bool cameraMotionActive();
 esp_err_t serveCamera(httpd_req_t* request) {
   char controller[80];
   if (httpd_req_get_hdr_value_len(request,"Origin")) {
@@ -137,6 +138,10 @@ esp_err_t serveCamera(httpd_req_t* request) {
     httpd_resp_set_status(request,"503 Service Unavailable");
     return httpd_resp_sendstr(request,"Camera paused");
   }
+  if (cameraMotionActive()) {
+    httpd_resp_set_status(request,"429 Too Many Requests");
+    return httpd_resp_sendstr(request,"Camera paused during movement");
+  }
   static uint32_t lastFrameAt=0;
   const bool stream=strcmp(request->uri,"/stream")==0;
   if (stream) {
@@ -146,7 +151,7 @@ esp_err_t serveCamera(httpd_req_t* request) {
     do {
       const uint32_t elapsed=millis()-lastFrameAt;
       if (elapsed<CAMERA_STREAM_PERIOD_MS) vTaskDelay(pdMS_TO_TICKS(CAMERA_STREAM_PERIOD_MS-elapsed));
-      if (!cameraAccepting.load()) break;
+      if (!cameraAccepting.load() || cameraMotionActive()) break;
       if (sendCameraJpeg(request,true,lastFrameAt)!=ESP_OK) return ESP_FAIL;
     } while (millis()-started<CAMERA_STREAM_BURST_MS);
     return httpd_resp_send_chunk(request,nullptr,0);

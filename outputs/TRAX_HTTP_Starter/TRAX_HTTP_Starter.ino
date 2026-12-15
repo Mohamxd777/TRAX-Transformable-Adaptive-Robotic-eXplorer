@@ -80,6 +80,11 @@ struct MotorLock {
   ~MotorLock(){xSemaphoreGiveRecursive(motorMutex);}
 };
 
+bool cameraMotionActive() {
+  MotorLock lock;
+  return armed && (throttle || steer || poseChanging || carHeightChanging ||
+                   crawlMoving || crawlParking || (carArmed && !carReady));
+}
 bool responds(uint8_t addr) {
   Wire.beginTransmission(addr); return Wire.endTransmission()==0;
 }
