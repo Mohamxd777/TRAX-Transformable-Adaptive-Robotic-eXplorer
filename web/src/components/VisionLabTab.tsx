@@ -1,14 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Cpu,
-  Film,
   Home,
   Loader2,
   Play,
   Pause,
-  RotateCcw,
   ScanEye,
-  Upload,
 } from 'lucide-react';
 import type * as CocoSsd from '@tensorflow-models/coco-ssd';
 
@@ -101,13 +98,8 @@ const SAMPLE_VIDEO_URL = './media/trax-sample.mp4';
 export const VisionLabTab: React.FC = () => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const modelRef = useRef<CocoSsd.ObjectDetection | null>(null);
 
-  const [videoSrc, setVideoSrc] = useState<string>(SAMPLE_VIDEO_URL);
-  const [videoName, setVideoName] = useState<string>('TRAX-19a2224e-corridor-scan.mp4 (Sample)');
-  const [isCustomVideo, setIsCustomVideo] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
   const [aiEnabled, setAiEnabled] = useState(true);
@@ -283,35 +275,6 @@ export const VisionLabTab: React.FC = () => {
     };
   }, [aiEnabled, threshold, modelStatus]);
 
-  const handleFile = (file: File | undefined | null) => {
-    if (!file) return;
-    if (!file.type.startsWith('video/')) {
-      setModelError('Please upload a valid video file (MP4, WebM, or MOV).');
-      return;
-    }
-    if (isCustomVideo && videoSrc.startsWith('blob:')) {
-      URL.revokeObjectURL(videoSrc);
-    }
-    const url = URL.createObjectURL(file);
-    setVideoSrc(url);
-    setVideoName(file.name);
-    setIsCustomVideo(true);
-    setDetections([]);
-    setTimeline([]);
-    setModelError(null);
-  };
-
-  const resetToSample = () => {
-    if (isCustomVideo && videoSrc.startsWith('blob:')) {
-      URL.revokeObjectURL(videoSrc);
-    }
-    setVideoSrc(SAMPLE_VIDEO_URL);
-    setVideoName('TRAX-19a2224e-corridor-scan.mp4 (Sample)');
-    setIsCustomVideo(false);
-    setDetections([]);
-    setTimeline([]);
-  };
-
   const togglePlay = () => {
     const v = videoRef.current;
     if (!v) return;
@@ -328,9 +291,8 @@ export const VisionLabTab: React.FC = () => {
         <div>
           <h1 className="section-title">Object &amp; Room Detection Video Demo Lab</h1>
           <p className="section-lead">
-            Upload any room or object detection video (or run the pre-loaded TRAX capture) to test
-            real-time 100% in-browser AI object bounding boxes and markerless indoor room
-            classification—zero backend required.
+            Watch the TRAX corridor scan capture with real-time 100% in-browser AI object bounding
+            boxes and markerless indoor room classification—zero backend required.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -344,71 +306,6 @@ export const VisionLabTab: React.FC = () => {
                   ? 'Playback-Only Mode'
                   : 'AI Standby'}
           </span>
-        </div>
-      </div>
-
-      {/* Drag & Drop Upload Bar */}
-      <div
-        className={`dropzone ${dragging ? 'dragging' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragging(false);
-          handleFile(e.dataTransfer.files?.[0]);
-        }}
-        onClick={() => fileInputRef.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') fileInputRef.current?.click();
-        }}
-      >
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="video/*"
-          style={{ display: 'none' }}
-          onChange={(e) => handleFile(e.target.files?.[0])}
-        />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-          <div
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 9,
-              background: 'var(--trax-blue)',
-              color: 'var(--trax-yellow)',
-              display: 'grid',
-              placeItems: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <Upload size={20} />
-          </div>
-          <div>
-            <strong style={{ display: 'block', color: 'var(--trax-ink)', fontSize: '0.94rem' }}>
-              Upload Object or Room Detection Video (MP4, WebM, MOV)
-            </strong>
-            <span style={{ fontSize: '0.82rem', color: 'var(--trax-ink-muted)' }}>
-              Drag &amp; drop a video file here or click to browse. Video stays 100% local in your browser.
-            </span>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }} onClick={(e) => e.stopPropagation()}>
-          <button className="btn btn-blue" onClick={() => fileInputRef.current?.click()}>
-            <Film size={15} />
-            Choose Video
-          </button>
-          {isCustomVideo && (
-            <button className="btn btn-yellow" onClick={resetToSample}>
-              <RotateCcw size={15} />
-              Load TRAX Sample
-            </button>
-          )}
         </div>
       </div>
 
@@ -433,7 +330,7 @@ export const VisionLabTab: React.FC = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <ScanEye size={18} color="var(--trax-yellow)" />
-              <strong className="mono" style={{ fontSize: '0.84rem' }}>{videoName}</strong>
+              <strong className="mono" style={{ fontSize: '0.84rem' }}>TRAX-19a2224e-corridor-scan.mp4</strong>
             </div>
             <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
               <button className="btn btn-yellow" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }} onClick={togglePlay}>
@@ -454,7 +351,7 @@ export const VisionLabTab: React.FC = () => {
           <div className="video-stage">
             <video
               ref={videoRef}
-              src={videoSrc}
+              src={SAMPLE_VIDEO_URL}
               controls
               playsInline
               loop
