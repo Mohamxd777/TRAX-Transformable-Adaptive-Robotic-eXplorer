@@ -105,7 +105,7 @@ export const VisionLabTab: React.FC = () => {
   const modelRef = useRef<CocoSsd.ObjectDetection | null>(null);
 
   const [videoSrc, setVideoSrc] = useState<string>(SAMPLE_VIDEO_URL);
-  const [videoName, setVideoName] = useState<string>('TRAX-19a2224e-snapshots.mp4 (Sample)');
+  const [videoName, setVideoName] = useState<string>('TRAX-19a2224e-corridor-scan.mp4 (Sample)');
   const [isCustomVideo, setIsCustomVideo] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -306,7 +306,7 @@ export const VisionLabTab: React.FC = () => {
       URL.revokeObjectURL(videoSrc);
     }
     setVideoSrc(SAMPLE_VIDEO_URL);
-    setVideoName('TRAX-19a2224e-snapshots.mp4 (Sample)');
+    setVideoName('TRAX-19a2224e-corridor-scan.mp4 (Sample)');
     setIsCustomVideo(false);
     setDetections([]);
     setTimeline([]);
