@@ -51,6 +51,29 @@ function sourceInfo() {
 $("refresh").onclick = () =>
   refresh().catch((e) => msg("sourceInfo", e.message));
 $("source").onchange = sourceInfo;
+$("driveOpen").onclick = async () => {
+  const button = $("driveOpen");
+  const address = $("host").value.trim();
+  button.disabled = true;
+  try {
+    const { url } = await post("/api/controller", { host: address });
+    const frame = $("driveFrame");
+    if (frame.getAttribute("src") !== url) frame.src = url;
+    frame.hidden = false;
+    const external = $("driveExternal");
+    external.href = url;
+    external.hidden = false;
+    localStorage.setItem("trax.cameraHost", address);
+    msg(
+      "driveStatus",
+      `Controller address ${new URL(url).hostname}. If the panel stays blank, open it in a new tab.`,
+    );
+  } catch (e) {
+    msg("driveStatus", e.message);
+  } finally {
+    button.disabled = false;
+  }
+};
 $("record").onclick = async () => {
   try {
     $("record").disabled = true;

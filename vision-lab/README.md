@@ -14,7 +14,7 @@ Open `http://127.0.0.1:8765` in the browser. `Start.ps1` installs on first launc
 
 ## Record the physical robot
 
-1. Connect the laptop and TRAX to the same network. Keep the original controller open for motion and safety, but close its camera panel to avoid competing camera requests.
+1. Connect the laptop and TRAX to the same network. In **Driving dashboard**, enter the robot address and click **Load TRAX controller**. This loads the controller served by the ESP32. If the browser blocks the embedded panel, use **Open in a new tab**. Use one controller view at a time, and close its camera panel to avoid competing camera requests.
 2. Enter TRAX's private IPv4 address (prefer this over `TRAX.local` if mDNS is unavailable). The recorder uses port 81 `/frame.jpg`, no credentials are stored.
 3. Start recording with the robot stationary. Use the original controller to move between stops and allow time for several snapshots at each tile. Stop and save the capture. The JPEG sequence stores UTC receipt time, elapsed time, decoded resolution, size, and total request time. Unavailable requests, including the firmware's HTTP 429 pause or rate limit, appear in the recording and exported evidence. Capture is limited to 15 minutes.
 4. Select the recording and Analyze. Use the replay to compare camera quality, visibility of tiles and red landmarks. The map requires manual checkpoints for snapshot captures; tile passage cannot be measured through camera gaps.

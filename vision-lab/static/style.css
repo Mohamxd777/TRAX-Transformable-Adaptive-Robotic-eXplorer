@@ -110,6 +110,17 @@ p {
   margin-bottom: 16px;
   min-width: 0;
 }
+#driveExternal {
+  color: var(--accent);
+}
+#driveFrame {
+  display: block;
+  width: 100%;
+  height: min(750px, 80vh);
+  min-height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
 h2 {
   font-size: 14px;
   letter-spacing: 0.08em;

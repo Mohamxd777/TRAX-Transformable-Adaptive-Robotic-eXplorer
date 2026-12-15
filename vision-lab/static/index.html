@@ -30,14 +30,40 @@
           images.
         </div>
       </section>
+      <section class="panel" aria-labelledby="driveTitle">
+        <h2 id="driveTitle">Driving dashboard</h2>
+        <label
+          >TRAX address
+          <input id="host" placeholder="192.168.1.42 or TRAX.local"
+        /></label>
+        <div class="actions">
+          <button id="driveOpen" aria-controls="driveFrame">
+            Load TRAX controller
+          </button>
+          <a
+            id="driveExternal"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+            >Open in a new tab</a
+          >
+        </div>
+        <p id="driveStatus" class="muted" role="status">
+          The same address is used for camera recording.
+        </p>
+        <iframe
+          id="driveFrame"
+          title="TRAX driving controller"
+          allow="local-network-access"
+          referrerpolicy="no-referrer"
+          hidden
+        ></iframe>
+      </section>
       <div class="grid">
         <section class="panel">
           <h2>Live ESP32-CAM capture</h2>
           <label
-            >TRAX camera address<input
-              id="host"
-              placeholder="192.168.1.42 or TRAX.local" /></label
-          ><label
             >Snapshot interval (seconds)<input
               id="period"
               type="number"

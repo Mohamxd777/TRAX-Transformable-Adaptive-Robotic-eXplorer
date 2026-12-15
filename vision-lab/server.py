@@ -34,7 +34,7 @@ def safe_id(s):
     return str(s)
 
 
-def camera_url(host):
+def resolve_trax_ip(host):
     host = host.strip()
     if host.startswith("http://"):
         host = host[7:]
@@ -50,8 +50,8 @@ def camera_url(host):
             raise ValueError("Use a private IPv4 address or .local name.")
     ip = ipaddress.IPv4Address(socket.gethostbyname(host))
     if not (ip.is_private and not ip.is_loopback and not ip.is_link_local):
-        raise ValueError("Camera must resolve to a private LAN IPv4 address.")
-    return f"http://{ip}:81/frame.jpg"
+        raise ValueError("TRAX must resolve to a private LAN IPv4 address.")
+    return ip
 
 
 def get_frame(url):
@@ -411,6 +411,9 @@ class Handler(BaseHTTPRequestHandler):
             host = self.headers.get("Host", "")
             if origin and origin != f"http://{host}":
                 return self.reply({"error": "Invalid origin"}, 403)
+            if p == "/api/controller":
+                ip = resolve_trax_ip(self.body()["host"])
+                return self.reply({"url": f"http://{ip}/"})
             if p == "/api/upload":
                 n = int(self.headers.get("Content-Length", "0"))
                 if not 0 < n <= MAX_UPLOAD:
@@ -461,7 +464,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"id": i})
             if p == "/api/record/start":
                 d = self.body()
-                url = camera_url(d["host"])
+                url = f"http://{resolve_trax_ip(d['host'])}:81/frame.jpg"
                 period = max(1.0, min(5.0, float(d.get("period", 1.2))))
                 with LOCK:
                     if RECORD and RECORD["state"] in ("recording", "stopping"):

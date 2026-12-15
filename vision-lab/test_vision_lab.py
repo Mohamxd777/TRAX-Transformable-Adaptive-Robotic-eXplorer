@@ -89,6 +89,17 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(image.status_code, 200)
         return result
 
+    def test_controller_url_uses_the_private_robot_address(self):
+        controller = self.call(
+            "/api/controller", method="POST", json={"host": "http://192.168.1.2:81/"}
+        )
+        self.assertEqual(controller, {"url": "http://192.168.1.2/"})
+        for host in ("127.0.0.1", "8.8.8.8", "192.168.1.2/api/drive"):
+            with self.subTest(host=host):
+                with self.assertRaises(requests.HTTPError) as error:
+                    self.call("/api/controller", method="POST", json={"host": host})
+                self.assertEqual(error.exception.response.status_code, 400)
+
     def test_record_stop_timestamp_pause_and_replay(self):
         _, jpeg = cv2.imencode(".jpg", fixture())
         replies = [
