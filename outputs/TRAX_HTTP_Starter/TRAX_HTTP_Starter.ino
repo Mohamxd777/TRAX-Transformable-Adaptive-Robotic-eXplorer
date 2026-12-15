@@ -80,6 +80,11 @@ struct MotorLock {
   ~MotorLock(){xSemaphoreGiveRecursive(motorMutex);}
 };
 
+bool cameraMotionActive() {
+  MotorLock lock;
+  return armed && (throttle || steer || poseChanging || carHeightChanging ||
+                   crawlMoving || crawlParking || (carArmed && !carReady) || linkPaused);
+}
 bool responds(uint8_t addr) {
   Wire.beginTransmission(addr); return Wire.endTransmission()==0;
 }
@@ -537,7 +542,7 @@ void reply() {
   wifi_ps_type_t ps=WIFI_PS_NONE;
   bool psKnown=esp_wifi_get_ps(&ps)==ESP_OK;
   const esp_reset_reason_t resetReason=esp_reset_reason();
-  json="{\"version\":94,\"wifiSleep\":"+String(psKnown?(ps==WIFI_PS_NONE?"false":"true"):"null")+
+  json="{\"version\":95,\"wifiSleep\":"+String(psKnown?(ps==WIFI_PS_NONE?"false":"true"):"null")+
     ",\"httpListening\":"+String(server.listening()?"true":"false")+
     ",\"uptimeMs\":"+String(millis())+",\"rssi\":"+String(WiFi.RSSI())+
     ",\"resetReason\":"+String(int(resetReason))+
@@ -744,7 +749,7 @@ void networkTick() {
   }
 }
 void setup() {
-  Serial.begin(115200);Serial.println("\nTRAX HTTP STARTER v94");
+  Serial.begin(115200);Serial.println("\nTRAX HTTP STARTER v95");
   // Release UART0 RX before using GPIO3 as a sensor input.
   gpio_reset_pin(GPIO_NUM_3);
   pinMode(3, INPUT);

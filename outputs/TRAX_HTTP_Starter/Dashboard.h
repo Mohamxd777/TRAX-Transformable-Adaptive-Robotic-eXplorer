@@ -125,7 +125,42 @@ function leaveControls(){
   navigator.sendBeacon('/api/drive',new URLSearchParams(neutral(status)));
 }
 let carPoseSocket=null,carPoseLinkFailed=false,carPoseAckAt=0,carIdleAxle=0;
-async function request(path,data,timeout=450){const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);try{const r=await fetch(path,{method:data?'POST':'GET',body:data?new URLSearchParams(data):undefined,cache:'no-store',signal:abort.signal});const j=await r.json();if(!r.ok){const e=Error(j.error||`HTTP ${r.status}`);e.status=r.status;throw e}return j}finally{clearTimeout(timer)}}
+let cameraRead=null,pollAfterCamera=false,cameraStartedAt=0;
+let cameraRetryAt=0;
+function deferPreview(){
+  cameraRetryAt=performance.now()+5000;
+  pollAfterCamera=false;
+  cameraRead?.abort();
+}
+function cameraPausedForMotion(){
+  return !!(held||pendingPose||armPending||recovering||status?.poseChanging||
+    status?.crawlSettling||status?.throttle||status?.steer||
+    (status?.armed&&status.mode==='car'&&!status.carReady));
+}
+window.traxCameraLink={
+  paused:cameraPausedForMotion,
+  start(abort){
+    if(performance.now()<cameraRetryAt)return 0;
+    if(!online||polling||busy||cameraPausedForMotion()||cameraRead)return 0;
+    cameraRead=abort;
+    cameraStartedAt=performance.now();
+    return 6500;
+  },
+  finish(abort){
+    if(cameraRead!==abort)return;
+    cameraRead=null;
+    if(pollAfterCamera){pollAfterCamera=false;poll()}
+  }
+};
+async function request(path,data,timeout=450){
+  if(data&&(path!=='/api/drive'||data.t||data.s||data.mode||data.gait||data.height!==undefined||
+            status?.throttle||status?.steer||recovering)){
+    pollAfterCamera=false;
+    cameraRead?.abort();
+  }
+  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);
+  try{const r=await fetch(path,{method:data?'POST':'GET',body:data?new URLSearchParams(data):undefined,cache:'no-store',signal:abort.signal});const j=await r.json();if(!r.ok){const e=Error(j.error||`HTTP ${r.status}`);e.status=r.status;throw e}return j}finally{clearTimeout(timer)}
+}
 function updateControls(){
   if(!online)$('irStatus').textContent='IR GPIO readings unavailable';
   const mode=$('mode').value,car=mode==='car',legs=mode!=='wheels',remoteArmed=online&&status?.armed;
@@ -283,6 +318,7 @@ async function motion(){
     catch(e){
       if(e.name!=='AbortError'&&e.name!=='TypeError')throw e;
       if(myEpoch!==epoch||!armed||document.hidden)return;
+      deferPreview();
       held=null;pendingPose=null;recovering=true;
       closeCarPoseLink();updateControls();
       $('message').textContent='Confirming stop…';
@@ -303,6 +339,7 @@ async function motion(){
     }
   }catch(e){
     if(myEpoch!==epoch)return;
+    deferPreview();
     refreshLease=legSession()&&!document.hidden;
     if(refreshLease)failures++;
     failed(e);
@@ -319,7 +356,15 @@ function releaseDirection(){
   else{held=null;updateControls();motion()}
 }
 for(const b of buttons){
-  b.onpointerdown=e=>{if(b.disabled||held)return;e.preventDefault();held=b.dataset.dir;b.setPointerCapture(e.pointerId);updateControls();motion()};
+  b.onpointerdown=e=>{
+    if(b.disabled||held)return;
+    e.preventDefault();
+    held=b.dataset.dir;
+    cameraRead?.abort();
+    b.setPointerCapture(e.pointerId);
+    updateControls();
+    motion();
+  };
   b.onpointerup=releaseDirection;
   b.onpointercancel=b.onlostpointercapture=()=>{if(held)releaseDirection()};
 }
@@ -343,6 +388,7 @@ $('steeringCenter').onclick=()=>{resetSteering();motion()};
 $('headingHold').onchange=()=>motion();
 function setPose(command){
   pendingPose=command;
+  cameraRead?.abort();
   updateControls();
   motion();
 }
@@ -395,6 +441,8 @@ for(const id of ['crawlForwardTrim','crawlBackwardTrim']){
 setInterval(motion,150);
 async function poll(){
   if(polling||busy||armed||armPending||document.hidden)return;
+  if(cameraRead&&performance.now()-cameraStartedAt<1400){pollAfterCamera=true;return}
+  pollAfterCamera=false;
   polling=true;
   const myEpoch=epoch;
   try{
@@ -408,6 +456,7 @@ async function poll(){
     render(r);
   }catch(e){
     if(myEpoch===epoch){
+      deferPreview();
       if(legSession())failures++;
       failed(e);
     }
