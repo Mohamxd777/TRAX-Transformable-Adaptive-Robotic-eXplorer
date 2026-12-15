@@ -114,7 +114,9 @@ function legSession(){return !!lease&&$('mode').value!=='wheels'}
 function neutral(r){return {lease,seq:++seq,t:0,s:0,resumeToken:r?.resumeToken||''}}
 function pauseController(){
   epoch++;held=null;pendingPose=null;armed=false;online=false;closeCarPoseLink();
-  $('connection').textContent='Checking TRAX';updateControls();
+  $('connection').textContent=failures>=3?'Disconnected':'Checking TRAX';
+  $('message').textContent='';
+  updateControls();
 }
 function leaveControls(){
   if(!lease&&!armPending)return;
@@ -256,8 +258,9 @@ async function motion(){
     !d&&!pose&&Number($('steering').value)===carIdleAxle;
   if(!status?.irPaused&&(carPoseHeartbeat||carIdleHeartbeat)&&sendCarPoseHeartbeat())return;
   busy=true;
-  // The HTTP fallback can retry one neutral request within the firmware's watchdog.
-  const timeout=carPoseHeartbeat?180:250;
+  // The motor watchdog runs independently of the browser's reply timeout.
+  const timeout=d?550:1200;
+  let refreshLease=false;
   try{
     const curve=d==='fl'?-1:d==='fr'?1:0;
     const angle=Number($('steering').value);
@@ -283,9 +286,10 @@ async function motion(){
       held=null;pendingPose=null;recovering=true;
       closeCarPoseLink();updateControls();
       $('message').textContent='Confirming stop…';
+      if(!d&&!pose&&!status?.throttle&&!status?.steer)$('message').textContent='Retrying heartbeatâ€¦';
       const hold=neutral(status);
       if(car)hold.axle=carIdleAxle;
-      r=await request('/api/drive',hold,carPoseHeartbeat?180:250);
+      r=await request('/api/drive',hold,1200);
       if(myEpoch===epoch){
         recovering=false;render(r);
         if(armed)$('message').textContent='Stopped. Press a direction to drive.';
@@ -297,9 +301,15 @@ async function motion(){
       if(r.mode==='car')carIdleAxle=command.axle??0;
       render(r);
     }
-  }catch(e){if(myEpoch===epoch)failed(e)}
+  }catch(e){
+    if(myEpoch!==epoch)return;
+    refreshLease=legSession()&&!document.hidden;
+    if(refreshLease)failures++;
+    failed(e);
+  }
   finally{
     recovering=false;busy=false;
+    if(refreshLease)return poll();
     if(armed&&(myEpoch!==epoch||held!==d||pendingPose))motion();
   }
 }
@@ -392,11 +402,16 @@ async function poll(){
     if(myEpoch!==epoch)return;
     if(lease&&r.armed&&r.mode!=='wheels'&&r.lease===lease){
       seq=Math.max(seq,r.sequence||0);
-      r=await request('/api/drive',neutral(r),450);
+      r=await request('/api/drive',neutral(r),1500);
       if(myEpoch!==epoch)return;
     }
     render(r);
-  }catch(e){if(myEpoch===epoch)failed(e)}
+  }catch(e){
+    if(myEpoch===epoch){
+      if(legSession())failures++;
+      failed(e);
+    }
+  }
   finally{polling=false}
 }
 setInterval(poll,800);poll();
