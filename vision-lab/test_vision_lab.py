@@ -133,6 +133,23 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("HTTP 429", result["misses"][0]["reason"])
         unavailable = requests.get(f"{self.base}/media/{rec}/video", timeout=5)
         self.assertEqual(unavailable.status_code, 404)
+        video = requests.get(f"{self.base}/media/{rec}/snapshots.mp4", timeout=15)
+        video.raise_for_status()
+        self.assertIn("snapshots.mp4", video.headers["Content-Disposition"])
+        exported = self.data / "snapshot-test.mp4"
+        exported.write_bytes(video.content)
+        capture = cv2.VideoCapture(str(exported))
+        brightness = []
+        try:
+            while True:
+                ok, frame = capture.read()
+                if not ok:
+                    break
+                brightness.append(frame.mean())
+        finally:
+            capture.release()
+        self.assertGreater(max(brightness), 100)
+        self.assertLess(brightness[-1], 20)
 
     def test_upload_video_and_analyze(self):
         file = self.data / f"{uuid4().hex}.mp4"

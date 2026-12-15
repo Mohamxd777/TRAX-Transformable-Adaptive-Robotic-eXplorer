@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 import requests
 from vision import detect, CrossingTracker, LandmarkMatcher, load_model
+from snapshot_video import export_snapshot_video
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("TRAX_VISION_DATA", ROOT / "data")).resolve()
@@ -393,7 +394,7 @@ class Handler(BaseHTTPRequestHandler):
             if p.startswith("/media/"):
                 _, _, i, name = p.split("/")
                 i = safe_id(i)
-                if name == "video":
+                if name in ("video", "snapshots.mp4"):
                     folder = DATA / i
                     info = folder / "source.json"
                     meta = (
@@ -401,6 +402,17 @@ class Handler(BaseHTTPRequestHandler):
                         if info.is_file()
                         else {}
                     )
+                    if name == "snapshots.mp4":
+                        if meta.get("kind") != "camera" or not meta.get("frames"):
+                            return self.reply(
+                                {"error": "No saved snapshots to export"}, 404
+                            )
+                        output = export_snapshot_video(folder, meta)
+                        return self.file(
+                            output,
+                            "video/mp4",
+                            download_name=f"TRAX-{i[:8]}-snapshots.mp4",
+                        )
                     file = meta.get("file")
                     if meta.get("kind") != "video" or file not in {
                         f"input{ext}" for ext in VIDEO_SUFFIXES

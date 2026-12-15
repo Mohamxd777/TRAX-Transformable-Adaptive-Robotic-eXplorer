@@ -43,8 +43,15 @@ async function refresh(preferred) {
 function sourceInfo() {
   const s = sources.find((s) => s.id === $("source").value);
   const download = $("sourceDownload");
-  download.hidden = s?.kind !== "video";
-  if (s?.kind === "video") download.href = `/media/${s.id}/video`;
+  const isVideo = s?.kind === "video";
+  const hasSnapshots = s?.kind === "camera" && s.frames > 0;
+  download.hidden = !isVideo && !hasSnapshots;
+  if (isVideo || hasSnapshots) {
+    download.href = `/media/${s.id}/${isVideo ? "video" : "snapshots.mp4"}`;
+    download.textContent = isVideo
+      ? "Download selected video"
+      : "Download snapshot video";
+  }
   msg(
     "sourceInfo",
     s
@@ -108,6 +115,9 @@ async function pollRecord() {
     const active = ["recording", "stopping"].includes(r.state);
     $("record").disabled = active;
     $("stop").disabled = r.state !== "recording";
+    const download = $("snapshotDownload");
+    download.hidden = r.state !== "done" || r.frames === 0;
+    if (!download.hidden) download.href = `/media/${r.id}/snapshots.mp4`;
     if (r.state === "idle") return;
     msg(
       "recordStatus",
