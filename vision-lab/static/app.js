@@ -162,12 +162,16 @@ $("webStart").onclick = async () => {
     $("videoInput").disabled = true;
     const deviceId = $("videoInput").value;
     stream = await navigator.mediaDevices.getUserMedia({
-      video: deviceId ? { deviceId: { exact: deviceId } } : true,
+      video: deviceId
+        ? { deviceId: { exact: deviceId } }
+        : { facingMode: { ideal: "environment" } },
       audio: false,
     });
-    refreshVideoInputs().catch(() => {});
     $("webcam").srcObject = stream;
     $("webcam").hidden = false;
+    $("webcam")
+      .play()
+      .catch(() => {});
     recorded = [];
     recorder = new MediaRecorder(stream);
     recorder.ondataavailable = (e) => {
@@ -186,6 +190,7 @@ $("webStart").onclick = async () => {
       $("webStart").disabled = false;
       $("videoInput").disabled = false;
       $("webStop").disabled = true;
+      refreshVideoInputs().catch(() => {});
       upload(file);
     };
     recorder.start(1000);
