@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TRAX Vision Lab</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="logo">T</span>
+        <div><b>TRAX</b><small>VISION LAB / LOCAL PERCEPTION</small></div>
+      </div>
+      <span class="pill">OFFLINE WORKSPACE</span>
+    </header>
+    <main>
+      <section class="hero">
+        <div>
+          <h1>TRAX Vision Lab</h1>
+          <p>
+            Capture real camera evidence, test perception on recorded footage,
+            and review estimated checkpoints. Motor control stays in the
+            original TRAX controller.
+          </p>
+        </div>
+        <div class="note">
+          <b>Camera policy</b><br />TRAX pauses camera traffic while driving or
+          changing pose. Recording preserves gaps; it never invents missing
+          images.
+        </div>
+      </section>
+      <div class="grid">
+        <section class="panel">
+          <h2>Live ESP32-CAM capture</h2>
+          <label
+            >TRAX camera address<input
+              id="host"
+              placeholder="192.168.1.42 or TRAX.local" /></label
+          ><label
+            >Snapshot interval (seconds)<input
+              id="period"
+              type="number"
+              min="1"
+              max="5"
+              step="0.2"
+              value="1.2"
+          /></label>
+          <div class="actions">
+            <button id="record">Record TRAX camera</button
+            ><button id="stop" class="secondary" disabled>Stop & save</button>
+          </div>
+          <div class="preview">
+            <img id="camera" alt="Latest recorded camera snapshot" hidden />
+            <div id="cameraEmpty">No recorded camera frame</div>
+          </div>
+          <div class="status" id="recordStatus" aria-live="polite">Idle</div>
+          <div class="divider"></div>
+          <h3>Device camera / phone video</h3>
+          <label
+            >Video input<select id="videoInput">
+              <option value="">Default camera</option>
+            </select></label
+          >
+          <video id="webcam" muted playsinline autoplay hidden></video>
+          <div class="actions">
+            <button id="webStart" class="secondary">Record device camera</button
+            ><button id="webStop" class="secondary" disabled>
+              Stop & upload
+            </button>
+          </div>
+          <label
+            >Upload recorded video<input
+              id="upload"
+              type="file"
+              accept="video/*,.mov,.mp4,.avi,.mkv,.webm"
+          /></label>
+          <div id="uploadStatus" class="status" aria-live="polite">
+            MP4 recommended · max 512 MB / 15 min
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Recorded footage analysis</h2>
+          <label
+            >Saved source<select id="source">
+              <option value="">No recording selected</option>
+            </select></label
+          ><button id="refresh" class="secondary">Refresh sources</button>
+          <p id="sourceInfo" class="muted">Record or upload a video first.</p>
+          <div class="settings">
+            <label
+              >Video sampling FPS<input
+                id="fps"
+                type="number"
+                value="3"
+                min="0.5"
+                max="5"
+                step="0.5" /></label
+            ><label
+              >Floor ROI start (0–1)<input
+                id="floor"
+                type="number"
+                value="0.48"
+                min="0.25"
+                max="0.8"
+                step="0.01" /></label
+            ><label
+              >Dark threshold (0–255)<input
+                id="dark"
+                type="number"
+                value="88"
+                min="20"
+                max="150" /></label
+            ><label
+              >Crossing line (0–1)<input
+                id="line"
+                type="number"
+                value="0.77"
+                min="0.55"
+                max="0.92"
+                step="0.01"
+            /></label>
+          </div>
+          <label class="check"
+            ><input type="checkbox" id="yolo" disabled /> Enable local YOLO
+            object detection</label
+          >
+          <p class="muted" id="yoloHint">Checking model configuration...</p>
+          <button id="analyze">Analyze selected footage</button>
+          <div id="analysisStatus" class="status" aria-live="polite">
+            No analysis yet.
+          </div>
+          <p class="muted">
+            Tile and red landmark candidates use real OpenCV processing. Tune
+            the floor region and threshold if reflections or furniture are
+            detected.
+          </p>
+        </section>
+      </div>
+      <section class="panel replay">
+        <h2>Detection replay</h2>
+        <div class="row">
+          <span class="pill" id="mode">NO FOOTAGE</span
+          ><span class="muted" id="time">—</span>
+        </div>
+        <div class="replaygrid">
+          <div>
+            <div class="preview large">
+              <img
+                id="analysisImage"
+                alt="Analyzed frame with actual detection boxes"
+                hidden
+              />
+              <div id="analysisEmpty">Analyzed frames will appear here.</div>
+            </div>
+            <div class="actions">
+              <button id="play" disabled>Play</button
+              ><button id="prev" class="secondary" disabled>Previous</button
+              ><button id="next" class="secondary" disabled>Next</button>
+            </div>
+            <input
+              id="seek"
+              type="range"
+              min="0"
+              max="0"
+              value="0"
+              disabled
+              aria-label="Analysis frame"
+            />
+            <div class="muted" id="frameInfo">—</div>
+          </div>
+          <aside>
+            <div class="metrics">
+              <div>
+                <small>Visible tile candidates</small><b id="tiles">—</b>
+              </div>
+              <div><small>Object detections</small><b id="objects">—</b></div>
+              <div><small>Red regions</small><b id="red">—</b></div>
+            </div>
+            <h3>Frame evidence</h3>
+            <div id="evidence" class="muted">No analysis loaded.</div>
+            <h3>Experimental crossings</h3>
+            <div id="events" class="events muted">No events loaded.</div>
+          </aside>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Experimental checkpoint mapping</h2>
+        <p class="muted">
+          11 black tiles, starting with T01 beside Room 405. Intermediate room
+          associations are not yet surveyed. This is a schematic, not metric
+          positioning.
+        </p>
+        <div class="map" id="map"></div>
+        <div class="row">
+          <div>
+            <small>Last reviewed position</small>
+            <h3 id="position">Unknown</h3>
+          </div>
+          <span class="pill" id="positionBasis">NO ANCHOR</span>
+        </div>
+        <div class="settings">
+          <label
+            >Checkpoint to mark at current frame<select
+              id="checkpoint"
+            ></select></label
+          ><label
+            >Route direction for accepted crossing<select id="direction">
+              <option value="1">T01 → T11</option>
+              <option value="-1">T11 → T01</option>
+            </select></label
+          >
+        </div>
+        <label
+          >Landmark or checkpoint notes<input
+            id="annotation"
+            maxlength="250"
+            placeholder="For example, red fire safety cabinets by Room 405"
+        /></label>
+        <div class="actions">
+          <button id="mark" disabled>Confirm checkpoint at this frame</button
+          ><button id="accept" class="secondary" disabled>
+            Accept current crossing (+/−1)</button
+          ><button id="clear" class="secondary" disabled>
+            Clear annotations</button
+          ><button id="export" class="secondary" disabled>
+            Export evidence JSON
+          </button>
+        </div>
+        <p class="muted" id="mapStatus" aria-live="polite">
+          No checkpoint annotations yet. Candidate crossings do not change the
+          map automatically.
+        </p>
+        <div id="marks" class="events"></div>
+      </section>
+      <section class="panel" aria-labelledby="simulationTitle">
+        <h2 id="simulationTitle">Route simulation</h2>
+        <span class="pill">SIMULATION · NO SENSOR DATA</span>
+        <p class="muted">
+          Step through the nominal route to illustrate sequential navigation.
+          This position is hypothetical.
+        </p>
+        <div class="map" id="simMap"></div>
+        <div class="actions">
+          <button id="simBack" class="secondary">Previous checkpoint</button>
+          <button id="simNext" class="secondary">Next checkpoint</button>
+        </div>
+        <div id="simPosition" class="status" aria-live="polite"></div>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,9 +1,14 @@
 $ErrorActionPreference = 'Stop'
 $cli = Join-Path $env:LOCALAPPDATA 'Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe'
 $config = Join-Path $env:USERPROFILE '.arduinoIDE\arduino-cli.yaml'
+if (!(Test-Path -LiteralPath $cli)) {
+    $cli = (Get-Command arduino-cli -CommandType Application -ErrorAction Stop).Source
+}
+$configArgs = @()
+if (Test-Path -LiteralPath $config) { $configArgs = @('--config-file', $config) }
 $sketch = Join-Path $PSScriptRoot 'TRAX_HTTP_Starter'
 $build = Join-Path $PSScriptRoot '..\work\build'
-& $cli compile --config-file $config --fqbn 'esp32:esp32:esp32cam:PartitionScheme=default' --build-path $build --output-dir (Join-Path $PSScriptRoot 'firmware') $sketch
+& $cli compile @configArgs --fqbn 'esp32:esp32:esp32cam:PartitionScheme=default' --build-path $build --output-dir (Join-Path $PSScriptRoot 'firmware') $sketch
 if ($LASTEXITCODE -ne 0) { throw 'Firmware compilation failed' }
 $image = Get-Item -LiteralPath (Join-Path $PSScriptRoot 'firmware\TRAX_HTTP_Starter.ino.bin')
 # esp32cam leaves upload.maximum_size at 3 MB even for its 'default' menu item.

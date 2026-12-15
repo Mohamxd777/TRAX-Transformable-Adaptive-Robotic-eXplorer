@@ -1,0 +1,8 @@
+/.venv/
+/data/
+/models/
+/runs/
+*.pt
+*.onnx
+*.engine
+*.log
