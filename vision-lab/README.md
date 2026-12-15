@@ -21,6 +21,8 @@ Open `http://127.0.0.1:8765` in the browser. `Start.ps1` installs on first launc
 
 ## Record/upload phone or device footage
 
+Use **Record video while driving** alongside the TRAX controller. Choose a connected video input and click **Start video** before driving. **Stop & save video** stores the clip for analysis. Download the original from the recorder or select the saved source and choose **Download selected video**.
+
 Choose a video input and grant browser camera permission. If a connected camera appears in Windows as a video input, the browser can record it. You can also record a landscape MP4 on a phone and transfer it to the laptop for upload. For route analysis, use 1080p, slow movement, and a low camera angle. MP4 H.264 is the most reliable upload format. Variable-frame-rate videos may have approximate timestamps. Device-recorded WebM decoding depends on the OpenCV build. If needed, convert to MP4. Max upload 512 MB / 15 minutes.
 
 ## Analyze and review

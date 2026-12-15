@@ -131,6 +131,8 @@ class DashboardTests(unittest.TestCase):
         result = self.analyze(rec)
         self.assertEqual(result["events"], [])
         self.assertIn("HTTP 429", result["misses"][0]["reason"])
+        unavailable = requests.get(f"{self.base}/media/{rec}/video", timeout=5)
+        self.assertEqual(unavailable.status_code, 404)
 
     def test_upload_video_and_analyze(self):
         file = self.data / f"{uuid4().hex}.mp4"
@@ -147,6 +149,13 @@ class DashboardTests(unittest.TestCase):
             data=file.read_bytes(),
             headers={"X-Filename": "test-video.mp4"},
         )["id"]
+        download = requests.get(f"{self.base}/media/{uploaded}/video", timeout=5)
+        download.raise_for_status()
+        self.assertEqual(download.content, file.read_bytes())
+        self.assertEqual(
+            download.headers["Content-Disposition"],
+            f'attachment; filename="TRAX-{uploaded[:8]}.mp4"',
+        )
         result = self.analyze(uploaded)
         self.assertEqual(result["kind"], "video")
         self.assertGreaterEqual(len(result["frames"]), 3)

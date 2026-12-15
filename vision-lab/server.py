@@ -20,6 +20,7 @@ RECORD = None
 JOBS = {}
 MAX_UPLOAD = 512 * 1024 * 1024
 MAX_RECORD = 900
+VIDEO_SUFFIXES = (".mp4", ".mov", ".avi", ".webm", ".mkv", ".m4v")
 
 
 def write_json(path, obj):
@@ -322,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def file(self, p, content_type=None):
+    def file(self, p, content_type=None, download_name=None):
         if not p.is_file():
             return self.reply({"error": "File not found"}, 404)
         self.send_response(200)
@@ -334,6 +335,10 @@ class Handler(BaseHTTPRequestHandler):
         )
         self.send_header("Content-Length", str(p.stat().st_size))
         self.send_header("Cache-Control", "no-store")
+        if download_name:
+            self.send_header(
+                "Content-Disposition", f'attachment; filename="{download_name}"'
+            )
         self.end_headers()
         with p.open("rb") as f:
             shutil.copyfileobj(f, self.wfile)
@@ -388,6 +393,22 @@ class Handler(BaseHTTPRequestHandler):
             if p.startswith("/media/"):
                 _, _, i, name = p.split("/")
                 i = safe_id(i)
+                if name == "video":
+                    folder = DATA / i
+                    info = folder / "source.json"
+                    meta = (
+                        json.loads(info.read_text(encoding="utf-8"))
+                        if info.is_file()
+                        else {}
+                    )
+                    file = meta.get("file")
+                    if meta.get("kind") != "video" or file not in {
+                        f"input{ext}" for ext in VIDEO_SUFFIXES
+                    }:
+                        return self.reply({"error": "Video not found"}, 404)
+                    return self.file(
+                        folder / file, download_name=f"TRAX-{i[:8]}{Path(file).suffix}"
+                    )
                 if not re.fullmatch(
                     r"(frame_\d{6}\.jpg|analysis_\d{6}\.jpg|result\.json|source\.json)",
                     name,
@@ -420,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Upload must be 1 byte to 512 MB.")
                 name = Path(unquote(self.headers.get("X-Filename", "video.mp4"))).name
                 suffix = Path(name).suffix.lower()
-                if suffix not in (".mp4", ".mov", ".avi", ".webm", ".mkv", ".m4v"):
+                if suffix not in VIDEO_SUFFIXES:
                     raise ValueError("Unsupported video extension.")
                 i = uuid.uuid4().hex
                 folder = DATA / i

@@ -10,6 +10,7 @@ let sources = [],
   stream = null,
   recorded = [],
   webTimeout = null,
+  videoBlobUrl = null,
   lastRecId = null;
 let recPollBusy = false;
 async function api(path, options = {}) {
@@ -41,6 +42,9 @@ async function refresh(preferred) {
 }
 function sourceInfo() {
   const s = sources.find((s) => s.id === $("source").value);
+  const download = $("sourceDownload");
+  download.hidden = s?.kind !== "video";
+  if (s?.kind === "video") download.href = `/media/${s.id}/video`;
   msg(
     "sourceInfo",
     s
@@ -144,6 +148,7 @@ async function upload(file) {
     });
     await refresh(s.id);
     msg("uploadStatus", "Saved. Select Analyze to process real frames.");
+    return s.id;
   } catch (e) {
     msg("uploadStatus", e.message);
   } finally {
@@ -192,6 +197,7 @@ $("webStart").onclick = async () => {
     });
     $("webcam").srcObject = stream;
     $("webcam").hidden = false;
+    $("webcamEmpty").hidden = true;
     $("webcam")
       .play()
       .catch(() => {});
@@ -200,7 +206,7 @@ $("webStart").onclick = async () => {
     recorder.ondataavailable = (e) => {
       if (e.data.size) recorded.push(e.data);
     };
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
       clearTimeout(webTimeout);
       const type = recorder.mimeType || "video/webm";
       const ext = type.includes("mp4") ? "mp4" : "webm";
@@ -210,24 +216,56 @@ $("webStart").onclick = async () => {
       stream.getTracks().forEach((t) => t.stop());
       $("webcam").srcObject = null;
       $("webcam").hidden = true;
+      $("webcamEmpty").hidden = false;
+      $("webStop").disabled = true;
+      recorded = [];
+      if (file.size) {
+        const download = $("webDownload");
+        if (videoBlobUrl) URL.revokeObjectURL(videoBlobUrl);
+        videoBlobUrl = URL.createObjectURL(file);
+        download.href = videoBlobUrl;
+        download.download = file.name;
+        download.hidden = false;
+        msg("videoStatus", "Recording finished. Saving to Vision Lab…");
+        const sourceId = await upload(file);
+        if (sourceId) {
+          download.href = `/media/${sourceId}/video`;
+          download.download = "";
+          msg("videoStatus", "Video saved and ready to download or analyze.");
+        } else {
+          msg("videoStatus", "Use Download this video to keep the clip.");
+        }
+      } else {
+        msg(
+          "videoStatus",
+          "The camera delivered no video. Check the preview and try again.",
+        );
+      }
       $("webStart").disabled = false;
       $("videoInput").disabled = false;
-      $("webStop").disabled = true;
+      $("upload").disabled = false;
       refreshVideoInputs().catch(() => {});
-      upload(file);
     };
     recorder.start(1000);
     $("webStop").disabled = false;
-    msg("uploadStatus", "Device camera recording…");
+    $("upload").disabled = true;
+    msg("videoStatus", "Recording video…");
     webTimeout = setTimeout(() => {
       if (recorder.state === "recording") recorder.stop();
     }, 900000);
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
+    $("webcam").srcObject = null;
     $("webcam").hidden = true;
+    $("webcamEmpty").hidden = false;
     $("webStart").disabled = false;
     $("videoInput").disabled = false;
-    msg("uploadStatus", e.message);
+    msg(
+      "videoStatus",
+      e.name === "NotAllowedError"
+        ? "Allow camera access in your browser, then click Start video again."
+        : e.message,
+    );
   }
 };
 $("webStop").onclick = () => {
