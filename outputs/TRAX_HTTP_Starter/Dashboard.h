@@ -74,6 +74,7 @@ details{margin-top:10px;color:var(--muted)}summary{cursor:pointer}
 <p class="camera-caption"><span id="cameraStatus" role="status"></span><span id="floorStatus" role="status"></span></p>
 </div>
 <div class="drive-inputs">
+<p id="irStatus">IR GPIO readings unavailable</p>
 <div id="steeringRow">
 <p><label for="steering">Steering angle · <strong id="steeringText">Centered</strong></label></p>
 <div class="steer-row"><input id="steering" type="range" min="-15" max="15" step="1" value="0" disabled>
@@ -124,6 +125,7 @@ function leaveControls(){
 let carPoseSocket=null,carPoseLinkFailed=false,carPoseAckAt=0,carIdleAxle=0;
 async function request(path,data,timeout=450){const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),timeout);try{const r=await fetch(path,{method:data?'POST':'GET',body:data?new URLSearchParams(data):undefined,cache:'no-store',signal:abort.signal});const j=await r.json();if(!r.ok){const e=Error(j.error||`HTTP ${r.status}`);e.status=r.status;throw e}return j}finally{clearTimeout(timer)}}
 function updateControls(){
+  if(!online)$('irStatus').textContent='IR GPIO readings unavailable';
   const mode=$('mode').value,car=mode==='car',legs=mode!=='wheels',remoteArmed=online&&status?.armed;
   const calibrated=!!status?.calibrated;
   const canDrive=armed&&!recovering&&!pendingPose&&!status?.poseChanging&&(!car||status?.carReady);
@@ -178,6 +180,16 @@ function render(r){
   $('connection').textContent=r.armed?'Armed · '+r.mode+gait+(r.carTestedPulses?' · tested pulses':''):'Connected · disarmed';
   $('ip').textContent='IP '+r.ip;$('pca').textContent='PCA9685 '+(r.pca?'ready':'missing');
   $('mpu').textContent='MPU6050 '+(r.mpu?'responding':'missing');
+  const irLevel=value=>value===0?'LOW':value===1?'HIGH':'unavailable';
+  $('irStatus').textContent=`IR Front (GPIO 15): ${irLevel(r.irGpio15)} | Left (GPIO 3): ${irLevel(r.irGpio3)} | Right (GPIO 2): ${irLevel(r.irGpio2)}`;
+  const irStop={ir_front:'Front',ir_left:'Left',ir_right:'Right',ir_both_sides:'both side'}[r.lastCarStop];
+  if(irStop)$('irStatus').textContent+=' | Paused by '+irStop+' IR';
+  if(r.carLaneAssist)$('irStatus').textContent+=r.carLaneAssist>0?' | Lane assist: steering right':' | Lane assist: steering left';
+  if(r.irPaused){
+    held=null;pendingPose=null;carIdleAxle=0;
+    resetSteering();
+    closeCarPoseLink();
+  }
   const cameraError=r.cameraInitError||r.cameraServerError;
   $('cameraCheck').textContent=r.cameraReady?'Camera ready':cameraError?
     `Camera ${r.cameraInitError?'sensor':'server'} error ${cameraError.toString(16).toUpperCase()}`:'Camera unavailable';
@@ -242,7 +254,7 @@ async function motion(){
   const carPoseHeartbeat=car&&status?.poseChanging&&!d&&!pose;
   const carIdleHeartbeat=car&&status?.carReady&&!status.throttle&&!status.steer&&
     !d&&!pose&&Number($('steering').value)===carIdleAxle;
-  if((carPoseHeartbeat||carIdleHeartbeat)&&sendCarPoseHeartbeat())return;
+  if(!status?.irPaused&&(carPoseHeartbeat||carIdleHeartbeat)&&sendCarPoseHeartbeat())return;
   busy=true;
   // The HTTP fallback can retry one neutral request within the firmware's watchdog.
   const timeout=carPoseHeartbeat?180:250;

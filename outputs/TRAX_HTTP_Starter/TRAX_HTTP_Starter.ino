@@ -10,6 +10,7 @@
 #include <esp_ota_ops.h>
 #include <esp_system.h>
 #include <esp_wifi.h>
+#include <driver/gpio.h>
 #include "Secrets.h"
 #include "Calibration.h"
 #include "Dashboard.h"
@@ -51,6 +52,7 @@ bool carArmed=false,carReady=false;
 bool poseChanging=false,carHeightChanging=false;
 bool carTestedPulses=false;
 const char* lastCarStop="none";
+bool irPaused=false;
 uint8_t lastCarStoppedJoint=0,lastCarStoppedStep=0;
 uint8_t carPoseStep=0;
 uint8_t carCenterChannel=0;
@@ -91,6 +93,7 @@ bool allOff() {
 void disarm() {
   MotorLock lock;
   linkPaused=false;resumeToken="";
+  irPaused=false;
   armed=crawlArmed=crawlMoving=crawlParking=false; throttle=steer=0; lease=""; sequence=0;
   crawlStraightTrim=0;
   crawlHoldHeading=false;
@@ -236,13 +239,22 @@ bool carHeightTick(uint32_t now) {
   }
   return true;
 }
+int carLaneAssist() {
+  if (!armed || !carArmed || !carDriveReady() || throttle<=0 || digitalRead(15)==LOW) return 0;
+  const bool leftDetected=digitalRead(3)==LOW;
+  const bool rightDetected=digitalRead(2)==LOW;
+  constexpr int correctionDegrees=8;
+  return leftDetected==rightDetected?0:leftDetected?correctionDegrees:-correctionDegrees;
+}
 void carSteeringTick(uint32_t now) {
   if(!carDriveReady()||uint32_t(now-carPoseAt)<CAR_STEERING_STEP_MS)return;
   // CyberCrawler vehicle mode offsets the front and rear yaw servos in opposite directions.
   constexpr int steeringDirection[4]={1,-1,-1,1};
+  const int assist=carLaneAssist();
+  const int steeringOffset=assist?assist:carSteeringOffset;
   for(int i=0;i<4;i++){
     const int leg=(carNextSteerLeg+i)%4;
-    const int angle=CAR_YAW_BASE[leg]+steeringDirection[leg]*carSteeringOffset;
+    const int angle=CAR_YAW_BASE[leg]+steeringDirection[leg]*steeringOffset;
     if(carYaw[leg]==angle)continue;
     if(writeLegAngle(leg,angle))carYaw[leg]=angle;
     carNextSteerLeg=(leg+1)%4;
@@ -359,6 +371,23 @@ void parkOnLinkLoss() {
   carSteeringOffset=0;
   if (carArmed && !poseChanging) applyDrive(0);
 }
+bool pauseForIrObstacle() {
+  if (!armed || !carArmed || (throttle==0 && steer==0)) return false;
+  const char* reason=nullptr;
+  if (throttle>0) {
+    if (digitalRead(15)==LOW) reason="ir_front";
+    else if (digitalRead(3)==LOW && digitalRead(2)==LOW) reason="ir_both_sides";
+  }
+  else if ((steer<0 || carSteeringOffset<0) && digitalRead(3)==LOW) reason="ir_left";
+  else if ((steer>0 || carSteeringOffset>0) && digitalRead(2)==LOW) reason="ir_right";
+  if (!reason) return false;
+  irPaused=true;
+  lastCarStop=reason;
+  throttle=steer=0;
+  carSteeringOffset=0;
+  applyDrive(0);
+  return true;
+}
 void safetyTick() {
   MotorLock lock;
   if(calibrationLease.length()) {
@@ -417,6 +446,7 @@ void safetyTick() {
   if (armed && updating) disarmBecause("ota_active");
   else if (armed && (WiFi.status()!=WL_CONNECTED || uint32_t(millis()-lastCommand)>=COMMAND_TIMEOUT_MS))
     parkOnLinkLoss();
+  if (pauseForIrObstacle()) return;
   if (armed && poseChanging) {
     carTick(millis());
   } else if (armed && crawlArmed) {
@@ -507,7 +537,7 @@ void reply() {
   wifi_ps_type_t ps=WIFI_PS_NONE;
   bool psKnown=esp_wifi_get_ps(&ps)==ESP_OK;
   const esp_reset_reason_t resetReason=esp_reset_reason();
-  json="{\"version\":87,\"wifiSleep\":"+String(psKnown?(ps==WIFI_PS_NONE?"false":"true"):"null")+
+  json="{\"version\":93,\"wifiSleep\":"+String(psKnown?(ps==WIFI_PS_NONE?"false":"true"):"null")+
     ",\"httpListening\":"+String(server.listening()?"true":"false")+
     ",\"uptimeMs\":"+String(millis())+",\"rssi\":"+String(WiFi.RSSI())+
     ",\"resetReason\":"+String(int(resetReason))+
@@ -527,6 +557,11 @@ void reply() {
     ",\"calibrated\":"+String(wheelsCalibrated?"true":"false")+
     ",\"pca\":"+String(pcaReady?"true":"false")+
     ",\"mpu\":"+String(mpuPresent?"true":"false")+
+    ",\"irPaused\":"+String(irPaused?"true":"false")+
+    ",\"carLaneAssist\":"+String(carLaneAssist())+
+    ",\"irGpio2\":"+String(digitalRead(2))+
+    ",\"irGpio15\":"+String(digitalRead(15))+
+    ",\"irGpio3\":"+String(digitalRead(3))+
     ",\"cameraReady\":"+String(cameraFeedReady()?"true":"false")+
     ",\"cameraVerticalFlipApplied\":"+String(cameraVerticalFlipApplied?"true":"false")+
     ",\"cameraInitError\":"+String(int(cameraInitResult))+
@@ -618,8 +653,12 @@ void setupRoutes() {
     else if ((heightCommand&&!carArmed)||(switchMode&&!(crawlArmed||carArmed))||
              (switchMode&&(carArmed==(targetMode=="car")))||
              (changeGait&&!switchMode&&!crawlArmed)) result=409;
-    else {
+    else if (irPaused && (t || s || heightCommand || switchMode || changeGait)) {
+      // A neutral command must arrive before accepting motion again.
+      sequence=n;lastCommand=millis();
+    } else {
     linkPaused=false;sequence=n;lastCommand=millis();
+    irPaused=false;
     if (switchMode) {
       if (carArmed && !applyDrive(0)) result=503;
       else {
@@ -659,7 +698,10 @@ void setupRoutes() {
         crawlStraightTrim=hasCrawlTrim?crawlTrim:s==0?(t<0?CRAWL_BACKWARD_TRIM:CRAWL_FORWARD_TRIM):0;
         crawlHoldHeading=t!=0&&s==0&&server.arg("heading")=="yes";
       }
-      if (!(crawlArmed?crawlTick(lastCommand):applyDrive(trim))) result=503;
+      if (!pauseForIrObstacle()) {
+        if (carArmed && (t || s) && strncmp(lastCarStop,"ir_",3)==0) lastCarStop="none";
+        if (!(crawlArmed?crawlTick(lastCommand):applyDrive(trim))) result=503;
+      }
     }
     } }
     if (result) {error(result,"Disarmed, stale command or PCA unavailable");return;} reply();
@@ -702,7 +744,12 @@ void networkTick() {
   }
 }
 void setup() {
-  Serial.begin(115200);Serial.println("\nTRAX HTTP STARTER v87");
+  Serial.begin(115200);Serial.println("\nTRAX HTTP STARTER v93 (v87 + IR)");
+  // Release UART0 RX before using GPIO3 as a sensor input.
+  gpio_reset_pin(GPIO_NUM_3);
+  pinMode(3, INPUT);
+  pinMode(2, INPUT);
+  pinMode(15, INPUT);
   motorMutex=xSemaphoreCreateRecursiveMutex();
   if (!motorMutex) {Serial.println("Fatal: safety mutex allocation failed");while(true)delay(1000);}
   Wire.begin(13,14,100000);Wire.setTimeOut(10);probeBus();
