@@ -90,7 +90,7 @@ export function App() {
       <footer className="footer">
         <div className="footer-inner">
           <div>
-            <strong style={{ color: '#fff' }}>TRAX</strong> · {PROJECT_META.course} · Section {PROJECT_META.section}
+            <strong style={{ color: '#fff' }}>TRAX</strong> · {PROJECT_META.course} · Section {PROJECT_META.section} · Supervised by <strong style={{ color: 'var(--trax-yellow)' }}>{PROJECT_META.supervisor}</strong>
           </div>
           <div>
             Omar Hossam · Mohamed Ahmed Ezzat ElSayed · Julie Emad · Mechanical ref: CyberCrawler (TeraE)

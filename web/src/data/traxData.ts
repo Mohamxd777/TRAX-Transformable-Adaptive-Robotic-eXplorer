@@ -65,6 +65,7 @@ export const PROJECT_META = {
   title: 'TRAX — Transformable Adaptive Robotic eXplorer',
   section: 'CS2',
   course: 'Embedded Systems Course — Final Project Report',
+  supervisor: 'Ehab EL Shely',
   submissionDate: '10/12/2026',
   repoUrl: 'https://github.com/Mohamxd777/TRAX',
   mechanicalRef: 'CyberCrawler by TeraE (MakerWorld model 2849903, profile 3178494)',
