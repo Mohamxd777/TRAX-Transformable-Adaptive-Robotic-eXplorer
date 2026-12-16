@@ -1,32 +1,30 @@
-# React + TypeScript + Vite
+# TRAX Web Dashboard (`web/`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Interactive React + TypeScript + Vite dashboard for **TRAX — Transformable Adaptive Robotic eXplorer**, deployed via GitHub Pages at:
 
-Currently, two official plugins are available:
+**https://mohamxd777.github.io/TRAX-Transformable-Adaptive-Robotic-eXplorer/**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Blue & Yellow Mechanical Crab-Leg Aesthetic**: Matched to the physical 3D-printed TRAX prototype (`#1450E8` Cobalt Blue PLA, `#F5C400` Safety Yellow PLA, White PLA base, and 2S 18650 pack).
+- **Overview & Prototype Gallery**: 7-plate fabrication breakdown, Car/Crawl/Wheels locomotion overview, crawl gait phase offsets, and real hardware photography.
+- **Demo Controls & Live Controls UI Editor**: Simulated Operator Console + Servo Setup workbench driving an animated crab-leg robot SVG, with live module toggling/reordering, Desktop vs. Smartphone touch preview, parameter limits, and JSON config export.
+- **Vision Detection Lab**: In-browser TensorFlow.js (`@tensorflow-models/coco-ssd`) object bounding boxes and room classification running on `TRAX-19a2224e-corridor-scan.mp4`.
+- **Hardware & Verification**: Interactive PCA9685 `CH0–CH11` actuator locator, ESP32-CAM pinout, BOM, and verification evidence.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Local Development
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+cd web
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Production Build
+
+```bash
+cd web
+npm run build
+```
+
+Built automatically on pushes to `main` by `.github/workflows/deploy-pages.yml`.
