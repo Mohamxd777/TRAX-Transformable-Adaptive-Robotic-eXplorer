@@ -9,8 +9,10 @@
 [Explore the full nine-photo prototype gallery](assets/trax-gallery/README.md)
 
 
-**ESP32-CAM Hybrid Wheeled-and-Legged Quadruped Firmware, Real-Time Web Controller, Servo Calibration Suite & Encrypted HTTPS Remote Gateway**
+**TRAX — Transformable Adaptive Robotic eXplorer**
+*ESP32-CAM Hybrid Wheeled-and-Legged Quadruped Firmware, Interactive Web Dashboard, In-Browser AI Vision Lab, Servo Calibration Suite & Encrypted HTTPS Remote Gateway*
 
+[![Live Dashboard](https://img.shields.io/badge/Live%20Dashboard-GitHub%20Pages-1450E8?style=for-the-badge&logo=githubpages&logoColor=F5C400)](https://mohamxd777.github.io/TRAX-Transformable-Adaptive-Robotic-eXplorer/)
 [![ESP32-CAM](https://img.shields.io/badge/ESP32--CAM-AI%20Thinker-E7352C?style=for-the-badge&logo=espressif&logoColor=white)](https://github.com/espressif/arduino-esp32)
 [![Arduino Core](https://img.shields.io/badge/Arduino%20ESP32-3.3.3-00979D?style=for-the-badge&logo=arduino&logoColor=white)](https://docs.espressif.com/projects/arduino-esp32/)
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)](https://isocpp.org/)
@@ -20,7 +22,7 @@
 [![ArUco](https://img.shields.io/badge/Vision-js--aruco2%202.0.0-E34F26?style=for-the-badge)](https://github.com/damianofalcioni/js-aruco2)
 [![Tests](https://img.shields.io/badge/Automated%20Checks-6%20Suites-2EA44F?style=for-the-badge)](#-automated-checks)
 
-[Overview](#-overview) • [System Architecture](#️-system-architecture) • [Execution & Data Flows](#-execution--data-flows) • [File-by-File Deep Dive](#-file-by-file-deep-dive) • [Algorithms & Kinematics](#-core-algorithms-kinematics--mathematics) • [Operations Guide](#-operations--feature-reference) • [API Reference](#-http--websocket-api-reference) • [Build & Remote Setup](#-build-flash--remote-gateway) • [Checks](#-automated-checks)
+[Overview](#-overview) • [Live Dashboard](#-live-web-dashboard) • [Team](#-team--supervision) • [System Architecture](#️-system-architecture) • [Execution & Data Flows](#-execution--data-flows) • [File-by-File Deep Dive](#-file-by-file-deep-dive) • [Algorithms & Kinematics](#-core-algorithms-kinematics--mathematics) • [Operations Guide](#-operations--feature-reference) • [API Reference](#-http--websocket-api-reference) • [Build & Remote Setup](#-build-flash--remote-gateway) • [Checks](#-automated-checks)
 
 </div>
 
@@ -36,6 +38,31 @@ Every subsystem is engineered around deterministic fail-safe behavior:
 2. **Zero-Build Browser UIs Embedded in `PROGMEM`** — The main controller ([`Dashboard.h`](outputs/TRAX_HTTP_Starter/Dashboard.h)), Servo Setup workbench ([`CalibrationPage.h`](outputs/TRAX_HTTP_Starter/CalibrationPage.h)), camera/ArUco client ([`CameraPage.h`](outputs/TRAX_HTTP_Starter/CameraPage.h)), and vendored `js-aruco2` 2.0.0 detector ([`FloorDetectorVendor.h`](outputs/TRAX_HTTP_Starter/FloorDetectorVendor.h)) are served directly from flash with zero external CDN dependencies.
 3. **Encrypted Remote HTTPS Gateway ([`gateway/`](gateway/))** — A zero-dependency Node.js reverse proxy ([`gateway.mjs`](gateway/gateway.mjs)) with `scrypt` password verification, `__Host-trax-site` `HttpOnly; SameSite=Strict; Secure` session cookies, strict CSRF/CSP enforcement, and WebSocket session teardown, paired with Windows PowerShell ([`Start.ps1`](gateway/Start.ps1)) and Android Termux ([`start-phone.sh`](gateway/start-phone.sh)) ngrok launchers.
 4. **Host-Side Verification Suite ([`outputs/tests/`](outputs/tests/))** — Six automated test suites (Node.js `vm` harnesses + `g++ -std=c++17` compiled C++ firmware extracts) that validate safety watchdogs, PCA9685 readback, network rebinding, UI state machines, ArUco SVG round-trip detection, and gateway authentication without needing physical hardware.
+5. **Interactive Web Dashboard & In-Browser Vision Lab ([`web/`](web/))** — Deployed on GitHub Pages at [mohamxd777.github.io/TRAX-Transformable-Adaptive-Robotic-eXplorer](https://mohamxd777.github.io/TRAX-Transformable-Adaptive-Robotic-eXplorer/) via [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml), featuring a robot-matched blue-and-yellow crab-leg interface, interactive Demo Controls + live Controls UI Editor, Hardware & Wiring explorer, and a client-side TensorFlow.js (`coco-ssd`) Object & Room Detection Lab.
+
+---
+
+## 🌐 Live Web Dashboard
+
+Explore the full interactive project dashboard without hardware at **[https://mohamxd777.github.io/TRAX-Transformable-Adaptive-Robotic-eXplorer/](https://mohamxd777.github.io/TRAX-Transformable-Adaptive-Robotic-eXplorer/)**:
+
+- **Overview & Gallery**: System summary, 7-plate PLA fabrication breakdown, locomotion modes, crawl gaits, and physical prototype photos.
+- **Demo Controls & UI Editor**: Interactive Car / Crawl / Wheels-only / Servo Setup simulator with live crab-leg kinematics, IR lane-assist simulation, and an **Edit Controls UI** mode to toggle/reorder modules, switch Desktop vs. Smartphone touch previews, and export JSON configs.
+- **Vision Detection Lab**: Pre-loaded `TRAX-19a2224e-corridor-scan.mp4` playback with 100% in-browser AI object detection overlays and indoor room classification.
+- **Hardware & Wiring**: Interactive PCA9685 `CH0–CH11` actuator locator, ESP32-CAM pinout, power distribution path, and 12-item BOM.
+- **Verification & Team**: Physical & automated regression results, authentic `carLaneAssist()` firmware excerpt, and team credits.
+
+---
+
+## 👥 Team & Supervision
+
+**Embedded Systems Course — Section CS2** • **Supervised by Ehab EL Shely**
+
+| # | Name | Student ID | Role / Responsibility |
+| --- | --- | --- | --- |
+| 1 | Omar Hossam | `231006131` | Embedded firmware and system integration |
+| 2 | Mohamed Ahmed Ezzat ElSayed | `231014331` | Browser dashboard, camera and communications |
+| 3 | Julie Emad | `231004875` | Hardware, wiring, calibration and bench testing |
 
 > [!IMPORTANT]
 > Always keep Wi-Fi and OTA credentials in a local, git-ignored `Secrets.h` copied from `Secrets.example.h`. Never initialize `SD` or `SD_MMC` on TRAX: `GPIO 13` and `GPIO 14` are repurposed as the `I²C0` bus for the PCA9685 and MPU6050.
