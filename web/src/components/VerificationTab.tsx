@@ -32,11 +32,23 @@ export const VerificationTab: React.FC = () => {
 
       {/* Team Credits */}
       <section className="panel" style={{ padding: '1.3rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
-          <Users size={19} color="var(--trax-blue)" />
-          <h2 className="section-title" style={{ fontSize: '1.2rem' }}>
-            Project Team — Section {PROJECT_META.section}
-          </h2>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.6rem',
+            marginBottom: '0.85rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Users size={19} color="var(--trax-blue)" />
+            <h2 className="section-title" style={{ fontSize: '1.2rem' }}>
+              Project Team — Section {PROJECT_META.section}
+            </h2>
+          </div>
+          <span className="pill pill-yellow">Supervised by {PROJECT_META.supervisor}</span>
         </div>
         <div className="grid-3">
           {TEAM_MEMBERS.map((member) => (
